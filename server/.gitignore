@@ -1,0 +1,27 @@
+# Ambiente virtual do uv
+.venv/
+
+# Cache do Python
+__pycache__/
+*.py[cod]
+
+# Modelos baixados / cache do Hugging Face
+models/
+.models-cache/
+.cache/
+
+# Variáveis de ambiente e segredos
+.env
+.env.*
+!.env.example
+
+# Ferramentas
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Editor / SO
+.vscode/
+.idea/
+.zed/
+.DS_Store
