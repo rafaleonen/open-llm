@@ -1,5 +1,6 @@
 import { useEffect, useState, type DragEvent, type FormEvent } from "react";
-import { generateCaption } from "./http/request/caption/generate-caption";
+import { generateCaption } from "./http/request/generate-caption";
+import { translateText } from "./http/request/translate-text";
 
 const ACCEPTED_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
 const MAX_SIZE_MB = 10;
@@ -8,7 +9,11 @@ export default function App() {
     const [file, setFile] = useState<File | null>(null);
     const [previewUrl, setPreviewUrl] = useState<string | null>(null);
     const [caption, setCaption] = useState<string | null>(null);
-    const [isLoading, setIsLoading] = useState(false);
+    const [isLoadingCaption, setIsLoadingCaption] = useState(false);
+    const [translatedCaption, setTranslatedCaption] = useState<string | null>(
+        null,
+    );
+    const [isLoadingTranslation, setIsLoadingTranslation] = useState(false);
     const [isDragging, setIsDragging] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
@@ -33,6 +38,7 @@ export default function App() {
 
         setError(null);
         setCaption(null);
+        setTranslatedCaption(null);
         setFile(selected);
         setPreviewUrl(URL.createObjectURL(selected));
     }
@@ -45,23 +51,42 @@ export default function App() {
 
     async function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        if (!file || !previewUrl || isLoading) return;
+        if (!file || !previewUrl || isLoadingCaption || isLoadingTranslation)
+            return;
 
-        setIsLoading(true);
+        setIsLoadingCaption(true);
+        setIsLoadingTranslation(true);
         setError(null);
         setCaption(null);
+        setTranslatedCaption(null);
+
+        let generatedCaption: string;
 
         try {
             // previewUrl é uma blob URL (blob:http://...) criada a partir do
             // File; o transformers.js consegue carregar a imagem a partir dela.
-            const caption = await generateCaption(previewUrl);
-            setCaption(caption);
-        } catch {
+            generatedCaption = await generateCaption(previewUrl);
+            setCaption(generatedCaption);
+        } catch (err) {
+            console.log(err);
             setError("Não foi possível gerar a legenda. Tente novamente.");
+            setIsLoadingTranslation(false);
+            return;
         } finally {
-            setIsLoading(false);
+            setIsLoadingCaption(false);
+        }
+
+        try {
+            const translated = await translateText(generatedCaption);
+            setTranslatedCaption(translated);
+        } catch {
+            setError("Não foi possível traduzir a legenda. Tente novamente.");
+        } finally {
+            setIsLoadingTranslation(false);
         }
     }
+
+    const isLoading = isLoadingCaption || isLoadingTranslation;
 
     return (
         <main className="main-page">
@@ -135,23 +160,54 @@ export default function App() {
                     </p>
                 )}
 
-                <div
-                    className="caption-box"
-                    aria-live="polite"
-                    aria-busy={isLoading}
-                >
-                    {isLoading ? (
-                        <>
-                            <div className="skeleton-line" />
-                            <div className="skeleton-line short" />
-                        </>
-                    ) : caption ? (
-                        <p className="caption">{caption}</p>
-                    ) : (
-                        <p className="caption-placeholder">
-                            A legenda aparecerá aqui
-                        </p>
-                    )}
+                <div className="caption-box">
+                    <section
+                        className="caption-section"
+                        aria-live="polite"
+                        aria-busy={isLoadingCaption}
+                    >
+                        <span className="caption-lang" lang="en">
+                            EN · Inglês
+                        </span>
+                        {isLoadingCaption ? (
+                            <>
+                                <div className="skeleton-line" />
+                                <div className="skeleton-line short" />
+                            </>
+                        ) : caption ? (
+                            <p className="caption" lang="en">
+                                {caption}
+                            </p>
+                        ) : (
+                            <p className="caption-placeholder">
+                                A legenda aparecerá aqui
+                            </p>
+                        )}
+                    </section>
+
+                    <hr className="caption-divider" />
+
+                    <section
+                        className="caption-section"
+                        aria-live="polite"
+                        aria-busy={isLoadingTranslation}
+                    >
+                        <span className="caption-lang">PT · Português</span>
+                        {isLoadingTranslation ? (
+                            <>
+                                <div className="skeleton-line" />
+                                <div className="skeleton-line short" />
+                            </>
+                        ) : translatedCaption ? (
+                            <p className="caption" lang="pt-BR">
+                                {translatedCaption}
+                            </p>
+                        ) : (
+                            <p className="caption-placeholder">
+                                A tradução aparecerá aqui
+                            </p>
+                        )}
+                    </section>
                 </div>
 
                 {error && (
@@ -163,7 +219,8 @@ export default function App() {
                 <button type="submit" disabled={!file || isLoading}>
                     {isLoading ? (
                         <>
-                            <span className="spinner" aria-hidden /> Gerando...
+                            <span className="spinner" aria-hidden />{" "}
+                            {isLoadingCaption ? "Gerando..." : "Traduzindo..."}
                         </>
                     ) : (
                         "Gerar legenda"

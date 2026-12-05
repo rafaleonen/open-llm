@@ -1,4 +1,8 @@
-import { ImageToTextPipeline, pipeline } from "@huggingface/transformers";
+import {
+    ImageToTextPipeline,
+    pipeline,
+    type ImageToTextOutput,
+} from "@huggingface/transformers";
 
 // https://huggingface.co/Xenova/vit-gpt2-image-captioning
 const MODEL = "Xenova/vit-gpt2-image-captioning";
@@ -18,20 +22,12 @@ export class ImageCaptioner {
         return this.captioner;
     }
 
-    static async generateCaption(imageSource: string): Promise<string> {
+    static async generateCaption(
+        imageSource: string,
+    ): Promise<ImageToTextOutput> {
         const captioner = await this.getCaptioner();
 
-        try {
-            const result = await captioner(imageSource);
-
-            if (!Array.isArray(result)) {
-                return "Fail to generate caption.";
-            }
-
-            return result[0].generated_text;
-        } catch {
-            return "Fail to generate caption.";
-        }
+        return await captioner(imageSource);
     }
 
     static handleError() {

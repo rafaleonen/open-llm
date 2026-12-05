@@ -259,6 +259,32 @@ body {
     border-radius: 10px;
 }
 
+.caption-section {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.caption-lang {
+    align-self: center;
+    padding: 0.1rem 0.6rem;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    background-color: rgba(172, 159, 187, 0.12);
+    border: 1px solid rgba(172, 159, 187, 0.25);
+    border-radius: 999px;
+}
+
+.caption-divider {
+    width: 100%;
+    margin: 0.25rem 0;
+    border: none;
+    border-top: 1px dashed var(--border);
+}
+
 .caption {
     margin: 0;
     text-align: center;
