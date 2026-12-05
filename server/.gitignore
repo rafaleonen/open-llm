@@ -9,6 +9,7 @@ __pycache__/
 models/
 .models-cache/
 .cache/
+storage/
 
 # Variáveis de ambiente e segredos
 .env

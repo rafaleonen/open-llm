@@ -3,14 +3,15 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.routes import translate
-from app.services import translator
+from app.routes import audio, translate
+from app.services import synthesizer, translator
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     translator.load_model()  # uma vez, no startup
-    yield
+    synthesizer.load_model()
+    yield  # ← o servidor roda aqui
 
 
 app = FastAPI(lifespan=lifespan)
@@ -23,6 +24,7 @@ app.add_middleware(
 )
 
 app.include_router(translate.router)
+app.include_router(audio.router)
 
 
 @app.get("/health")
