@@ -1,4 +1,5 @@
 import { useEffect, useState, type DragEvent, type FormEvent } from "react";
+import { generateCaption } from "./http/request/caption/generate-caption";
 
 const ACCEPTED_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
 const MAX_SIZE_MB = 10;
@@ -44,20 +45,17 @@ export default function App() {
 
     async function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        if (!file || isLoading) return;
+        if (!file || !previewUrl || isLoading) return;
 
         setIsLoading(true);
         setError(null);
         setCaption(null);
 
         try {
-            // TODO: substituir pela chamada real à API, ex.:
-            // const body = new FormData();
-            // body.append("file", file);
-            // const res = await fetch("/api/caption", { method: "POST", body });
-            // const { caption } = await res.json();
-            await new Promise((resolve) => setTimeout(resolve, 1200));
-            setCaption(`Legenda gerada para "${file.name}"`);
+            // previewUrl é uma blob URL (blob:http://...) criada a partir do
+            // File; o transformers.js consegue carregar a imagem a partir dela.
+            const caption = await generateCaption(previewUrl);
+            setCaption(caption);
         } catch {
             setError("Não foi possível gerar a legenda. Tente novamente.");
         } finally {
@@ -95,9 +93,14 @@ export default function App() {
 
                     {previewUrl ? (
                         <>
-                            <img src={previewUrl} alt={caption ?? "Imagem selecionada"} />
+                            <img
+                                src={previewUrl}
+                                alt={caption ?? "Imagem selecionada"}
+                            />
                             {!isLoading && (
-                                <span className="dropzone-overlay">Trocar imagem</span>
+                                <span className="dropzone-overlay">
+                                    Trocar imagem
+                                </span>
                             )}
                         </>
                     ) : (
@@ -117,7 +120,8 @@ export default function App() {
                                 <polyline points="17 8 12 3 7 8" />
                                 <line x1="12" y1="3" x2="12" y2="15" />
                             </svg>
-                            <strong>Clique para escolher</strong> ou arraste uma imagem
+                            <strong>Clique para escolher</strong> ou arraste uma
+                            imagem
                             <small>
                                 PNG, JPG, WEBP ou GIF · até {MAX_SIZE_MB} MB
                             </small>
@@ -131,7 +135,11 @@ export default function App() {
                     </p>
                 )}
 
-                <div className="caption-box" aria-live="polite" aria-busy={isLoading}>
+                <div
+                    className="caption-box"
+                    aria-live="polite"
+                    aria-busy={isLoading}
+                >
                     {isLoading ? (
                         <>
                             <div className="skeleton-line" />
