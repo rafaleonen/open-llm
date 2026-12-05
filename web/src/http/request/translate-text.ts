@@ -1,12 +1,12 @@
-const SERVER_NODE_URL = "http://localhost:3333";
+const SERVER_URL = "http://localhost:8000";
 
 interface TranslateTextResult {
-    translated_text: string;
+    translation: string;
 }
 
 export async function translateText(text: string): Promise<string> {
     try {
-        const result = await fetch(`${SERVER_NODE_URL}/translate`, {
+        const result = await fetch(`${SERVER_URL}/translate`, {
             method: "POST",
             headers: {
                 "Content-Type": "application/json",
@@ -18,7 +18,7 @@ export async function translateText(text: string): Promise<string> {
 
         const response: TranslateTextResult = await result.json();
 
-        return response.translated_text;
+        return response.translation;
     } catch (err) {
         console.log(err);
         return "Fail to generate caption.";
