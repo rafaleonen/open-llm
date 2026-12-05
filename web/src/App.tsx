@@ -1,122 +1,167 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useEffect, useState, type DragEvent, type FormEvent } from "react";
 
-function App() {
-  const [count, setCount] = useState(0)
+const ACCEPTED_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
+const MAX_SIZE_MB = 10;
 
-  return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+export default function App() {
+    const [file, setFile] = useState<File | null>(null);
+    const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+    const [caption, setCaption] = useState<string | null>(null);
+    const [isLoading, setIsLoading] = useState(false);
+    const [isDragging, setIsDragging] = useState(false);
+    const [error, setError] = useState<string | null>(null);
 
-      <div className="ticks"></div>
+    // Libera a URL de pré-visualização ao desmontar o componente
+    useEffect(() => {
+        return () => {
+            if (previewUrl) URL.revokeObjectURL(previewUrl);
+        };
+    }, [previewUrl]);
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
+    function selectFile(selected: File | undefined) {
+        if (!selected) return;
+
+        if (!ACCEPTED_TYPES.includes(selected.type)) {
+            setError("Formato não suportado. Use PNG, JPG, WEBP ou GIF.");
+            return;
+        }
+        if (selected.size > MAX_SIZE_MB * 1024 * 1024) {
+            setError(`A imagem deve ter no máximo ${MAX_SIZE_MB} MB.`);
+            return;
+        }
+
+        setError(null);
+        setCaption(null);
+        setFile(selected);
+        setPreviewUrl(URL.createObjectURL(selected));
+    }
+
+    function handleDrop(event: DragEvent<HTMLLabelElement>) {
+        event.preventDefault();
+        setIsDragging(false);
+        selectFile(event.dataTransfer.files[0]);
+    }
+
+    async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        if (!file || isLoading) return;
+
+        setIsLoading(true);
+        setError(null);
+        setCaption(null);
+
+        try {
+            // TODO: substituir pela chamada real à API, ex.:
+            // const body = new FormData();
+            // body.append("file", file);
+            // const res = await fetch("/api/caption", { method: "POST", body });
+            // const { caption } = await res.json();
+            await new Promise((resolve) => setTimeout(resolve, 1200));
+            setCaption(`Legenda gerada para "${file.name}"`);
+        } catch {
+            setError("Não foi possível gerar a legenda. Tente novamente.");
+        } finally {
+            setIsLoading(false);
+        }
+    }
+
+    return (
+        <main className="main-page">
+            <header className="header">
+                <h1>Caption Generator</h1>
+                <p>Envie uma imagem e gere uma legenda automaticamente.</p>
+            </header>
+
+            <form className="caption-card" onSubmit={handleSubmit}>
+                <label
+                    className={`dropzone${isDragging ? " is-dragging" : ""}${previewUrl ? " has-image" : ""}`}
+                    onDragOver={(e) => {
+                        e.preventDefault();
+                        setIsDragging(true);
+                    }}
+                    onDragLeave={() => setIsDragging(false)}
+                    onDrop={handleDrop}
                 >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+                    <input
+                        type="file"
+                        accept={ACCEPTED_TYPES.join(",")}
+                        className="sr-only"
+                        disabled={isLoading}
+                        onChange={(e) => {
+                            selectFile(e.target.files?.[0]);
+                            e.target.value = "";
+                        }}
+                    />
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+                    {previewUrl ? (
+                        <>
+                            <img src={previewUrl} alt={caption ?? "Imagem selecionada"} />
+                            {!isLoading && (
+                                <span className="dropzone-overlay">Trocar imagem</span>
+                            )}
+                        </>
+                    ) : (
+                        <span className="dropzone-hint">
+                            <svg
+                                width="40"
+                                height="40"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="1.5"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                aria-hidden
+                            >
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                                <polyline points="17 8 12 3 7 8" />
+                                <line x1="12" y1="3" x2="12" y2="15" />
+                            </svg>
+                            <strong>Clique para escolher</strong> ou arraste uma imagem
+                            <small>
+                                PNG, JPG, WEBP ou GIF · até {MAX_SIZE_MB} MB
+                            </small>
+                        </span>
+                    )}
+                </label>
+
+                {file && (
+                    <p className="file-name" title={file.name}>
+                        {file.name}
+                    </p>
+                )}
+
+                <div className="caption-box" aria-live="polite" aria-busy={isLoading}>
+                    {isLoading ? (
+                        <>
+                            <div className="skeleton-line" />
+                            <div className="skeleton-line short" />
+                        </>
+                    ) : caption ? (
+                        <p className="caption">{caption}</p>
+                    ) : (
+                        <p className="caption-placeholder">
+                            A legenda aparecerá aqui
+                        </p>
+                    )}
+                </div>
+
+                {error && (
+                    <p className="error" role="alert">
+                        {error}
+                    </p>
+                )}
+
+                <button type="submit" disabled={!file || isLoading}>
+                    {isLoading ? (
+                        <>
+                            <span className="spinner" aria-hidden /> Gerando...
+                        </>
+                    ) : (
+                        "Gerar legenda"
+                    )}
+                </button>
+            </form>
+        </main>
+    );
 }
-
-export default App
