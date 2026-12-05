@@ -21,6 +21,6 @@ export async function translateText(text: string): Promise<string> {
         return response.translation;
     } catch (err) {
         console.log(err);
-        return "Fail to generate caption.";
+        throw new Error("Erro ao traduzir texto", { cause: err });
     }
 }

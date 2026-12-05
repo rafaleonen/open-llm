@@ -1,5 +1,13 @@
-import { useEffect, useState, type DragEvent, type FormEvent } from "react";
+import {
+    useEffect,
+    useRef,
+    useState,
+    type DragEvent,
+    type FormEvent,
+} from "react";
 import { generateCaption } from "./http/request/generate-caption";
+import { getAudio } from "./http/request/get-audio";
+import { synthesize } from "./http/request/synthesize";
 import { translateText } from "./http/request/translate-text";
 
 const ACCEPTED_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
@@ -14,6 +22,10 @@ export default function App() {
         null,
     );
     const [isLoadingTranslation, setIsLoadingTranslation] = useState(false);
+    const [audioUrl, setAudioUrl] = useState<string | null>(null);
+    const [isLoadingAudio, setIsLoadingAudio] = useState(false);
+    const [isPlaying, setIsPlaying] = useState(false);
+    const audioRef = useRef<HTMLAudioElement>(null);
     const [isDragging, setIsDragging] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
@@ -23,6 +35,19 @@ export default function App() {
             if (previewUrl) URL.revokeObjectURL(previewUrl);
         };
     }, [previewUrl]);
+
+    // Libera a blob URL do áudio quando ela for trocada ou o componente desmontar
+    useEffect(() => {
+        return () => {
+            if (audioUrl) URL.revokeObjectURL(audioUrl);
+        };
+    }, [audioUrl]);
+
+    function resetAudio() {
+        audioRef.current?.pause();
+        setIsPlaying(false);
+        setAudioUrl(null);
+    }
 
     function selectFile(selected: File | undefined) {
         if (!selected) return;
@@ -39,6 +64,7 @@ export default function App() {
         setError(null);
         setCaption(null);
         setTranslatedCaption(null);
+        resetAudio();
         setFile(selected);
         setPreviewUrl(URL.createObjectURL(selected));
     }
@@ -51,7 +77,13 @@ export default function App() {
 
     async function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        if (!file || !previewUrl || isLoadingCaption || isLoadingTranslation)
+        if (
+            !file ||
+            !previewUrl ||
+            isLoadingCaption ||
+            isLoadingTranslation ||
+            isLoadingAudio
+        )
             return;
 
         setIsLoadingCaption(true);
@@ -59,6 +91,7 @@ export default function App() {
         setError(null);
         setCaption(null);
         setTranslatedCaption(null);
+        resetAudio();
 
         let generatedCaption: string;
 
@@ -76,17 +109,49 @@ export default function App() {
             setIsLoadingCaption(false);
         }
 
+        let translated: string;
+
         try {
-            const translated = await translateText(generatedCaption);
+            translated = await translateText(generatedCaption);
             setTranslatedCaption(translated);
         } catch {
             setError("Não foi possível traduzir a legenda. Tente novamente.");
+            return;
         } finally {
             setIsLoadingTranslation(false);
         }
+
+        // Com a tradução pronta: gera o áudio no servidor e depois baixa o arquivo
+        setIsLoadingAudio(true);
+        try {
+            const { url } = await synthesize(translated);
+            setAudioUrl(await getAudio(url));
+        } catch (err) {
+            console.log(err);
+            setError("Não foi possível gerar o áudio. Tente novamente.");
+        } finally {
+            setIsLoadingAudio(false);
+        }
     }
 
-    const isLoading = isLoadingCaption || isLoadingTranslation;
+    function togglePlay() {
+        const audio = audioRef.current;
+        if (!audio) return;
+
+        if (audio.paused) {
+            void audio.play();
+        } else {
+            audio.pause();
+        }
+    }
+
+    const isLoading = isLoadingCaption || isLoadingTranslation || isLoadingAudio;
+
+    function loadingLabel() {
+        if (isLoadingCaption) return "Gerando...";
+        if (isLoadingTranslation) return "Traduzindo...";
+        return "Gerando áudio...";
+    }
 
     return (
         <main className="main-page">
@@ -210,6 +275,35 @@ export default function App() {
                     </section>
                 </div>
 
+                {audioUrl && (
+                    <audio
+                        ref={audioRef}
+                        src={audioUrl}
+                        onPlay={() => setIsPlaying(true)}
+                        onPause={() => setIsPlaying(false)}
+                        onEnded={() => setIsPlaying(false)}
+                    />
+                )}
+
+                <button
+                    type="button"
+                    className="play-button"
+                    onClick={togglePlay}
+                    disabled={!audioUrl}
+                    aria-label={isPlaying ? "Pausar áudio" : "Ouvir tradução"}
+                >
+                    {isLoadingAudio ? (
+                        <>
+                            <span className="spinner" aria-hidden /> Gerando
+                            áudio...
+                        </>
+                    ) : isPlaying ? (
+                        "❚❚ Pausar"
+                    ) : (
+                        "▶ Ouvir tradução"
+                    )}
+                </button>
+
                 {error && (
                     <p className="error" role="alert">
                         {error}
@@ -220,7 +314,7 @@ export default function App() {
                     {isLoading ? (
                         <>
                             <span className="spinner" aria-hidden />{" "}
-                            {isLoadingCaption ? "Gerando..." : "Traduzindo..."}
+                            {loadingLabel()}
                         </>
                     ) : (
                         "Gerar legenda"

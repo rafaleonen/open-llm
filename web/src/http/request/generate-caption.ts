@@ -9,7 +9,7 @@ export async function generateCaption(imageSource: string): Promise<string> {
         }
 
         return result[0].generated_text;
-    } catch {
-        return "Fail to generate caption.";
+    } catch (err) {
+        throw new Error("Erro ao gerar legenda", { cause: err });
     }
 }
